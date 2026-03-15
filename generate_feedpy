@@ -1,0 +1,47 @@
+import requests
+from bs4 import BeautifulSoup
+from xml.etree.ElementTree import Element, SubElement, ElementTree
+
+PREFIX = "https://traffic.megaphone.fm/RHAPN"
+
+SOURCES = [
+    "https://robhasawebsite.com/feed/",
+    "https://feeds.megaphone.fm/robhasawebsite"
+]
+
+episodes = []
+
+for url in SOURCES:
+    r = requests.get(url)
+    soup = BeautifulSoup(r.content, "xml")
+
+    for item in soup.find_all("item"):
+        enclosure = item.find("enclosure")
+
+        if enclosure and enclosure.get("url","").startswith(PREFIX):
+            episodes.append({
+                "title": item.title.text,
+                "link": item.link.text,
+                "date": item.pubDate.text,
+                "audio": enclosure["url"]
+            })
+
+rss = Element("rss", version="2.0")
+channel = SubElement(rss,"channel")
+
+SubElement(channel,"title").text = "RHAPN Feed"
+SubElement(channel,"link").text = "https://github.com"
+SubElement(channel,"description").text = "All RHAPN Megaphone Episodes"
+
+for ep in episodes:
+    item = SubElement(channel,"item")
+
+    SubElement(item,"title").text = ep["title"]
+    SubElement(item,"link").text = ep["link"]
+    SubElement(item,"pubDate").text = ep["date"]
+
+    enc = SubElement(item,"enclosure")
+    enc.set("url",ep["audio"])
+    enc.set("type","audio/mpeg")
+
+ElementTree(rss).write("feed.xml",encoding="utf-8",xml_declaration=True)
